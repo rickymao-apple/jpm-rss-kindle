@@ -137,7 +137,7 @@ export SENDER_PASSWORD="your-app-password"
 文件通过 GitHub Pages 自动托管，可直接填入任何 RSS 阅读器：
 
 ```
-https://rickymao-apple.github.io/jpm-rss-feed/jpm_research.xml
+https://rickymao-apple.github.io/jpm-rss-feed/jpm_research.xml](https://rickymao-apple.github.io/jpm-rss-kindle/data/jpm_research.xml
 ```
 
 ---
