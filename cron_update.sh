@@ -16,12 +16,9 @@ export NODE_PATH="/Users/ricky/.workbuddy/binaries/node/workspace/node_modules"
 export HOME="/Users/ricky"
 
 # GitHub Pages 自动推送配置
-# 在这里填入你的 GitHub Personal Access Token（Settings → Developer settings → Tokens）
-# 或设置环境变量 GITHUB_TOKEN，不要把真实 token 提交到代码库！
-# export GITHUB_TOKEN="ghp_xxxxxxxxxxxxxxxxxxxx"
+# 设置环境变量 GITHUB_TOKEN（不要把 token 硬编码在这里！）
 GITHUB_TOKEN="${GITHUB_TOKEN:?请设置环境变量 GITHUB_TOKEN}"
-GITHUB_REPO="https://${GITHUB_TOKEN}@github.com/rickymao-apple/jpm-rss-feed.git"
-GITHUB_PAGES_DIR="/tmp/jpm-rss-pages"
+GITHUB_REPO="https://${GITHUB_TOKEN}@github.com/rickymao-apple/jpm-rss-kindle.git"
 
 # 如果配置了 Kindle 邮箱，取消下面的注释并填入你的信息
 # export KINDLE_EMAIL="yourname@kindle.com"
@@ -33,21 +30,14 @@ GITHUB_PAGES_DIR="/tmp/jpm-rss-pages"
 # 使用增量更新模式
 python3 main.py --new-only --max 30 --send >> data/cron.log 2>&1
 
-# 自动推送 RSS 到 GitHub Pages
+# 自动推送 RSS 到 GitHub Pages（直接在仓库内操作）
 echo "[$(date)] Pushing RSS to GitHub Pages..." >> data/cron.log
-if [ ! -d "$GITHUB_PAGES_DIR" ]; then
-  git clone --depth=1 "$GITHUB_REPO" "$GITHUB_PAGES_DIR" >> data/cron.log 2>&1
-else
-  git -C "$GITHUB_PAGES_DIR" pull origin main >> data/cron.log 2>&1
-fi
 
-cp data/jpm_research.xml "$GITHUB_PAGES_DIR/jpm_research.xml"
+git config user.email "ricky@jpm-rss"
+git config user.name "Ricky"
+git add data/jpm_research.xml
+git diff --cached --quiet || \
+  git commit -m "Auto update: $(date '+%Y-%m-%d %H:%M')" >> data/cron.log 2>&1
+git push origin main >> data/cron.log 2>&1
 
-git -C "$GITHUB_PAGES_DIR" config user.email "ricky@jpm-rss"
-git -C "$GITHUB_PAGES_DIR" config user.name "Ricky"
-git -C "$GITHUB_PAGES_DIR" add jpm_research.xml
-git -C "$GITHUB_PAGES_DIR" diff --cached --quiet || \
-  git -C "$GITHUB_PAGES_DIR" commit -m "Auto update: $(date '+%Y-%m-%d %H:%M')" >> data/cron.log 2>&1
-git -C "$GITHUB_PAGES_DIR" push origin main >> data/cron.log 2>&1
-
-echo "[$(date)] JPM RSS update completed. Feed: https://rickymao-apple.github.io/jpm-rss-feed/jpm_research.xml" >> data/cron.log
+echo "[$(date)] JPM RSS update completed. Feed: https://rickymao-apple.github.io/jpm-rss-kindle/data/jpm_research.xml" >> data/cron.log
