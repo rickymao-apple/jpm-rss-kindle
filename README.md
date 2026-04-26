@@ -54,7 +54,7 @@
          ▼
 ┌─────────────────┐
 │  GitHub Pages    │  ← git push 自动发布到公网
-│  jpm-rss-feed    │    固定 URL，永久可访问
+│  jpm-rss-kindle   │    固定 URL，永久可访问
 └────────┬────────┘
          │ 公网 RSS 链接
          ▼
@@ -137,7 +137,7 @@ export SENDER_PASSWORD="your-app-password"
 文件通过 GitHub Pages 自动托管，可直接填入任何 RSS 阅读器：
 
 ```
-https://rickymao-apple.github.io/jpm-rss-feed/jpm_research.xml](https://rickymao-apple.github.io/jpm-rss-kindle/data/jpm_research.xml
+https://rickymao-apple.github.io/jpm-rss-kindle/data/jpm_research.xml
 ```
 
 ---
