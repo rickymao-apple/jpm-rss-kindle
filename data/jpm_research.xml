@@ -7,7 +7,7 @@
     <docs>http://www.rssboard.org/rss-specification</docs>
     <generator>python-feedgen</generator>
     <language>zh-CN</language>
-    <lastBuildDate>Sat, 26 Dec 2026 04:49:29 +0000</lastBuildDate>
+    <lastBuildDate>Sat, 26 Dec 2026 04:52:32 +0000</lastBuildDate>
     <item>
       <title>2027年市场展望，增长韧性与潜在风险</title>
       <link>https://www.jpmorgan.com/insights/global-research/outlook/market-outlook</link>
@@ -115,6 +115,168 @@
       <guid isPermaLink="false">https://www.jpmorgan.com/insights/global-research/markets/smid-cap-outlook</guid>
       <category>markets</category>
       <pubDate>Mon, 05 Oct 2026 00:00:00 +0000</pubDate>
+    </item>
+    <item>
+      <title>伊朗冲突如何影响大宗商品市场：跷跷板效应仍在持续</title>
+      <link>https://www.jpmorgan.com/insights/global-research/commodities/iran-us-tensions-market-effect</link>
+      <description>伊朗冲突如何影响大宗商品市场：跷跷板效应仍在持续</description>
+      <content:encoded>伊朗冲突如何影响大宗商品市场：跷跷板效应仍在持续</content:encoded>
+      <guid isPermaLink="false">https://www.jpmorgan.com/insights/global-research/commodities/iran-us-tensions-market-effect</guid>
+      <category>commodities</category>
+      <pubDate>Fri, 02 Oct 2026 00:00:00 +0000</pubDate>
+    </item>
+    <item>
+      <title>印度的股票市场是最好的人工智能对冲工具吗？</title>
+      <link>https://www.jpmorgan.com/insights/global-research/markets/india-stock-market-outlook</link>
+      <description>印度的股票市场是最好的人工智能对冲工具吗？</description>
+      <content:encoded>印度的股票市场是最好的人工智能对冲工具吗？</content:encoded>
+      <guid isPermaLink="false">https://www.jpmorgan.com/insights/global-research/markets/india-stock-market-outlook</guid>
+      <category>markets</category>
+      <pubDate>Tue, 15 Sep 2026 00:00:00 +0000</pubDate>
+    </item>
+    <item>
+      <title>去美元化：美元正在失去主导地位吗？</title>
+      <link>https://www.jpmorgan.com/insights/global-research/currencies/de-dollarization</link>
+      <description>去美元化：美元正在失去主导地位吗？</description>
+      <content:encoded>去美元化：美元正在失去主导地位吗？</content:encoded>
+      <guid isPermaLink="false">https://www.jpmorgan.com/insights/global-research/currencies/de-dollarization</guid>
+      <category>currencies</category>
+      <pubDate>Fri, 04 Sep 2026 00:00:00 +0000</pubDate>
+    </item>
+    <item>
+      <title>2026年，是什么因素推动了铜、钢和铝等金属市场的价格？</title>
+      <link>https://www.jpmorgan.com/insights/global-research/commodities/aluminum-steel-copper-prices</link>
+      <description>2026年，是什么因素推动了铜、钢和铝等金属市场的价格？</description>
+      <content:encoded>2026年，是什么因素推动了铜、钢和铝等金属市场的价格？</content:encoded>
+      <guid isPermaLink="false">https://www.jpmorgan.com/insights/global-research/commodities/aluminum-steel-copper-prices</guid>
+      <category>commodities</category>
+      <pubDate>Fri, 21 Aug 2026 00:00:00 +0000</pubDate>
+    </item>
+    <item>
+      <title>2026 年和 2027 年银价走势</title>
+      <link>https://www.jpmorgan.com/insights/global-research/commodities/silver-prices</link>
+      <description>2026 年和 2027 年银价走势</description>
+      <content:encoded>2026 年和 2027 年银价走势</content:encoded>
+      <guid isPermaLink="false">https://www.jpmorgan.com/insights/global-research/commodities/silver-prices</guid>
+      <category>commodities</category>
+      <pubDate>Thu, 13 Aug 2026 00:00:00 +0000</pubDate>
+    </item>
+    <item>
+      <title>记忆库透支：人工智能如何造成记忆短缺，以及接下来会发生什么</title>
+      <link>https://www.jpmorgan.com/insights/global-research/artificial-intelligence/dram-memory-shortage-from-ai</link>
+      <description>记忆库透支：人工智能如何造成记忆短缺，以及接下来会发生什么</description>
+      <content:encoded>记忆库透支：人工智能如何造成记忆短缺，以及接下来会发生什么</content:encoded>
+      <guid isPermaLink="false">https://www.jpmorgan.com/insights/global-research/artificial-intelligence/dram-memory-shortage-from-ai</guid>
+      <category>artificial-intelligence</category>
+      <pubDate>Thu, 06 Aug 2026 00:00:00 +0000</pubDate>
+    </item>
+    <item>
+      <title>ETF市场指南：了解规模达22万亿美元的行业</title>
+      <link>https://www.jpmorgan.com/insights/global-research/investing/etf-guide</link>
+      <description>ETF市场指南：了解规模达22万亿美元的行业</description>
+      <content:encoded>ETF市场指南：了解规模达22万亿美元的行业</content:encoded>
+      <guid isPermaLink="false">https://www.jpmorgan.com/insights/global-research/investing/etf-guide</guid>
+      <category>investing</category>
+      <pubDate>Mon, 03 Aug 2026 00:00:00 +0000</pubDate>
+    </item>
+    <item>
+      <title>美国房地产市场展望：可负担性压力是否会持续存在？</title>
+      <link>https://www.jpmorgan.com/insights/global-research/real-estate/us-housing-market-outlook</link>
+      <description>美国房地产市场展望：可负担性压力是否会持续存在？</description>
+      <content:encoded>美国房地产市场展望：可负担性压力是否会持续存在？</content:encoded>
+      <guid isPermaLink="false">https://www.jpmorgan.com/insights/global-research/real-estate/us-housing-market-outlook</guid>
+      <category>real-estate</category>
+      <pubDate>Wed, 29 Jul 2026 00:00:00 +0000</pubDate>
+    </item>
+    <item>
+      <title>油价预测：2026年及以后的油价走势如何？</title>
+      <link>https://www.jpmorgan.com/insights/global-research/commodities/oil-prices</link>
+      <description>油价预测：2026年及以后的油价走势如何？</description>
+      <content:encoded>油价预测：2026年及以后的油价走势如何？</content:encoded>
+      <guid isPermaLink="false">https://www.jpmorgan.com/insights/global-research/commodities/oil-prices</guid>
+      <category>commodities</category>
+      <pubDate>Thu, 16 Jul 2026 00:00:00 +0000</pubDate>
+    </item>
+    <item>
+      <title>运转良好的机器？：委内瑞拉的石油和液化天然气开发</title>
+      <link>https://www.jpmorgan.com/insights/global-research/commodities/venezuela-oil-lng</link>
+      <description>运转良好的机器？：委内瑞拉的石油和液化天然气开发</description>
+      <content:encoded>运转良好的机器？：委内瑞拉的石油和液化天然气开发</content:encoded>
+      <guid isPermaLink="false">https://www.jpmorgan.com/insights/global-research/commodities/venezuela-oil-lng</guid>
+      <category>commodities</category>
+      <pubDate>Mon, 06 Jul 2026 00:00:00 +0000</pubDate>
+    </item>
+    <item>
+      <title>2026年中期市场展望：拉锯战仍在继续</title>
+      <link>https://www.jpmorgan.com/insights/global-research/outlook/mid-year-outlook</link>
+      <description>2026年中期市场展望：拉锯战仍在继续</description>
+      <content:encoded>2026年中期市场展望：拉锯战仍在继续</content:encoded>
+      <guid isPermaLink="false">https://www.jpmorgan.com/insights/global-research/outlook/mid-year-outlook</guid>
+      <category>outlook</category>
+      <pubDate>Wed, 01 Jul 2026 00:00:00 +0000</pubDate>
+    </item>
+    <item>
+      <title>2026年FIFA世界杯：股市能否大获全胜？</title>
+      <link>https://www.jpmorgan.com/insights/global-research/current-events/fifa-world-cup-equity-markets</link>
+      <description>2026年FIFA世界杯：股市能否大获全胜？</description>
+      <content:encoded>2026年FIFA世界杯：股市能否大获全胜？</content:encoded>
+      <guid isPermaLink="false">https://www.jpmorgan.com/insights/global-research/current-events/fifa-world-cup-equity-markets</guid>
+      <category>current-events</category>
+      <pubDate>Tue, 23 Jun 2026 00:00:00 +0000</pubDate>
+    </item>
+    <item>
+      <title>最后的疆域：太阳能和国防开支如何推动太空经济发展</title>
+      <link>https://www.jpmorgan.com/insights/global-research/technology/space-economy</link>
+      <description>最后的疆域：太阳能和国防开支如何推动太空经济发展</description>
+      <content:encoded>最后的疆域：太阳能和国防开支如何推动太空经济发展</content:encoded>
+      <guid isPermaLink="false">https://www.jpmorgan.com/insights/global-research/technology/space-economy</guid>
+      <category>technology</category>
+      <pubDate>Tue, 23 Jun 2026 00:00:00 +0000</pubDate>
+    </item>
+    <item>
+      <title>我们到目的地了吗？影响2026年夏季旅游的四大趋势</title>
+      <link>https://www.jpmorgan.com/insights/global-research/travel/summer-outlook</link>
+      <description>我们到目的地了吗？影响2026年夏季旅游的四大趋势</description>
+      <content:encoded>我们到目的地了吗？影响2026年夏季旅游的四大趋势</content:encoded>
+      <guid isPermaLink="false">https://www.jpmorgan.com/insights/global-research/travel/summer-outlook</guid>
+      <category>travel</category>
+      <pubDate>Tue, 16 Jun 2026 00:00:00 +0000</pubDate>
+    </item>
+    <item>
+      <title>2026 年金价会再次创下历史新高吗？</title>
+      <link>https://www.jpmorgan.com/insights/global-research/commodities/gold-prices</link>
+      <description>2026 年金价会再次创下历史新高吗？</description>
+      <content:encoded>2026 年金价会再次创下历史新高吗？</content:encoded>
+      <guid isPermaLink="false">https://www.jpmorgan.com/insights/global-research/commodities/gold-prices</guid>
+      <category>commodities</category>
+      <pubDate>Tue, 09 Jun 2026 00:00:00 +0000</pubDate>
+    </item>
+    <item>
+      <title>扭转乾坤：振兴美国造船业</title>
+      <link>https://www.jpmorgan.com/insights/global-research/supply-chain/us-shipbuilding</link>
+      <description>扭转乾坤：振兴美国造船业</description>
+      <content:encoded>扭转乾坤：振兴美国造船业</content:encoded>
+      <guid isPermaLink="false">https://www.jpmorgan.com/insights/global-research/supply-chain/us-shipbuilding</guid>
+      <category>supply-chain</category>
+      <pubDate>Fri, 01 May 2026 00:00:00 +0000</pubDate>
+    </item>
+    <item>
+      <title>铜价展望：看空的宏观风险仍是主要担忧</title>
+      <link>https://www.jpmorgan.com/insights/global-research/commodities/copper-outlook</link>
+      <description>铜价展望：看空的宏观风险仍是主要担忧</description>
+      <content:encoded>铜价展望：看空的宏观风险仍是主要担忧</content:encoded>
+      <guid isPermaLink="false">https://www.jpmorgan.com/insights/global-research/commodities/copper-outlook</guid>
+      <category>commodities</category>
+      <pubDate>Fri, 24 Apr 2026 00:00:00 +0000</pubDate>
+    </item>
+    <item>
+      <title>2026年能源展望：通过多元化能源结构来缓解波动性</title>
+      <link>https://www.jpmorgan.com/insights/global-research/outlook/energy-outlook</link>
+      <description>2026年能源展望：通过多元化能源结构来缓解波动性</description>
+      <content:encoded>2026年能源展望：通过多元化能源结构来缓解波动性</content:encoded>
+      <guid isPermaLink="false">https://www.jpmorgan.com/insights/global-research/outlook/energy-outlook</guid>
+      <category>outlook</category>
+      <pubDate>Thu, 09 Apr 2026 00:00:00 +0000</pubDate>
     </item>
   </channel>
 </rss>
