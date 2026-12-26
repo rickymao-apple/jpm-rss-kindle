@@ -1,15 +1,5 @@
-"""
-翻译模块：使用 MyMemory 免费翻译 API（无需注册，无需 API Key）
-- 免费额度：每天 1000 字（匿名），注册后 10000 字/天
-- 标题、摘要：直接翻译
-- 正文 HTML：提取文字翻译后替换回去
-
-可选升级：腾讯云翻译 API（每月 500 万字免费）
-  在环境变量中设置：
-    TENCENT_SECRET_ID=你的SecretId
-    TENCENT_SECRET_KEY=你的SecretKey
-"""
-
+"""Translate in bounded chunks. Never cache a failed provider response as a translation."""
+from bs4 import BeautifulSoup
 import logging
 import time
 import re
@@ -36,13 +26,16 @@ def _translate_mymemory(text: str) -> str:
     }
     try:
         resp = requests.get(url, params=params, timeout=15)
+        resp.raise_for_status()
         data = resp.json()
+        if str(data.get('responseStatus', 200)) != '200' or data.get('quotaFinished'):
+            return None
         translated = data.get("responseData", {}).get("translatedText", "")
         # MyMemory 在超额时会返回 MYMEMORY WARNING，此时回退原文
         if translated and not translated.startswith("MYMEMORY WARNING"):
             return translated
     except Exception as e:
-        logger.warning(f"MyMemory translate failed: {e}")
+        logger.warning("MyMemory unavailable (%s)", type(e).__name__)
     return None
 
 
@@ -123,136 +116,89 @@ def _translate_tencent(text: str) -> str:
         if translated:
             return translated
     except Exception as e:
-        logger.warning(f"Tencent translate failed: {e}")
+        logger.warning("Tencent unavailable (%s)", type(e).__name__)
 
     return None
 
 
-def _translate_text(text: str) -> str:
-    """
-    翻译单段文字：优先腾讯云，回退 MyMemory
-    """
-    if not text or not text.strip():
+def chunks(text, limit=450):
+    """Respect the provider's byte limit even for a single unbroken word."""
+    while text:
+        n = len(text[:limit].encode("utf-8")[:limit].decode("utf-8", errors="ignore"))
+        if not n:
+            raise ValueError("chunk size too small")
+        if n < len(text):
+            cut = max(text.rfind(sep, 0, n) for sep in (" ", "\n", "\t"))
+            if cut > n // 2:
+                n = cut + 1
+        yield text[:n]
+        text = text[n:]
+
+
+class TranslationFailed(Exception):
+    pass
+
+
+def _translate_text(text):
+    if not text.strip() or not re.search("[a-zA-Z]", text):
         return text
-
-    # 如果已经是中文（超过 30% 中文字符），跳过
-    chinese_chars = sum(1 for c in text if '\u4e00' <= c <= '\u9fff')
-    if len(text) > 0 and chinese_chars / len(text) > 0.3:
-        return text
-
-    # 文字过长则分段（MyMemory 每次限制 500 字）
-    if len(text) > 450:
-        chunks = []
-        sentences = re.split(r'(?<=[.!?])\s+', text)
-        current = ""
-        for s in sentences:
-            if len(current) + len(s) > 400:
-                if current:
-                    chunks.append(current.strip())
-                current = s
-            else:
-                current = (current + " " + s).strip()
-        if current.strip():
-            chunks.append(current.strip())
-
-        results = []
-        for chunk in chunks:
-            translated = _translate_text(chunk)
-            results.append(translated)
-            time.sleep(0.3)
-        return " ".join(results)
-
-    # 先试腾讯云（如果配置了）
-    if TENCENT_SECRET_ID:
-        result = _translate_tencent(text)
-        if result:
-            return result
-
-    # 回退 MyMemory
-    result = _translate_mymemory(text)
-    if result:
-        return result
-
-    # 全部失败，返回原文
-    return text
+    translated = []
+    for piece in chunks(text):
+        if not piece.strip():
+            translated.append(piece)
+            continue
+        result = _translate_tencent(piece) if TENCENT_SECRET_ID else None
+        result = result or _translate_mymemory(piece)
+        if not isinstance(result, str) or not result.strip():
+            raise TranslationFailed()
+        translated.append(result.strip() + (" " if piece[-1].isspace() else ""))
+        time.sleep(0.2)
+    return "".join(translated).strip()
 
 
-def translate_html_content(html: str) -> str:
-    """
-    翻译 HTML 正文：只翻译文字节点，保留 HTML 结构
-    策略：用正则提取 >文字< 之间的文本块，逐一翻译后替换
-    """
-    if not html:
-        return html
-
-    def replace_text(m):
-        text = m.group(1)
-        # 判断是否值得翻译（有实质英文内容，至少8个英文字母）
-        if len(re.sub(r'[^a-zA-Z]', '', text)) < 8:
-            return m.group(0)
-        translated = _translate_text(text)
-        time.sleep(0.2)  # 避免限流
-        return m.group(0).replace(text, translated, 1)
-
-    result = re.sub(r'>([^<]{8,})<', replace_text, html)
-    return result
+def translate_html_content(html, cache=None):
+    soup = BeautifulSoup(html, "html.parser")
+    cache = {} if cache is None else cache
+    for node in list(soup.find_all(string=True)):
+        text = str(node)
+        if node.parent.name in ("script", "style") or not re.search("[a-zA-Z]", text):
+            continue
+        if text not in cache:
+            cache[text] = _translate_text(text)
+        node.replace_with(cache[text])
+    return str(soup)
 
 
-def translate_article(article: dict) -> dict:
-    """翻译单篇文章的标题、摘要、正文"""
-    if article.get("_translated"):
+def translate_article(article):
+    if article.get("_translated") and article.get("_translation_version") == 2:
         return article
-
-    title = article.get("title", "")
-    logger.info(f"Translating: {title[:60]}...")
-
-    # 翻译标题
-    if title:
-        t = _translate_text(title)
-        if t and t != title:
-            article["title_zh"] = t
-        time.sleep(0.3)
-
-    # 翻译摘要
-    summary = article.get("summary", "")
-    if summary:
-        t = _translate_text(summary)
-        if t and t != summary:
-            article["summary_zh"] = t
-        time.sleep(0.3)
-
-    # 翻译正文 HTML
-    content_html = article.get("content_html", "")
-    if content_html and len(content_html) > 100:
-        article["content_html_zh"] = translate_html_content(content_html)
-
-    article["_translated"] = True
+    if article.get("_translation_version") != 2:
+        # Old caches marked even empty or failed responses as complete.
+        for key in ("title_zh", "summary_zh", "content_html_zh"):
+            article.pop(key, None)
+        article["_translation_version"] = 2
+    article["_translated"] = False
+    try:
+        for name in ("title", "summary", "content_html"):
+            source = article.get(name)
+            target = name + "_zh"
+            if not source or article.get(target):
+                continue
+            if name == "content_html":
+                article[target] = translate_html_content(source, article.setdefault("_paragraphs", {}))
+                article.pop("_paragraphs", None)
+            else:
+                article[target] = _translate_text(source)
+        article["_translated"] = True
+    except TranslationFailed:
+        logger.warning("翻译未完成，下次继续 %s", article.get("url", ""))
     return article
 
 
-def translate_articles_batch(articles: list[dict], force: bool = False) -> list[dict]:
-    """批量翻译文章（增量：跳过已翻译的）"""
-    to_translate = []
-    for a in articles:
+def translate_articles_batch(articles, force=False):
+    for article in articles:
         if force:
-            a.pop("_translated", None)
-            a.pop("title_zh", None)
-            a.pop("summary_zh", None)
-            a.pop("content_html_zh", None)
-        if not a.get("_translated"):
-            to_translate.append(a)
-
-    if not to_translate:
-        logger.info("All articles already translated.")
-        return articles
-
-    logger.info(f"Translating {len(to_translate)} articles...")
-    backend = "Tencent Cloud" if TENCENT_SECRET_ID else "MyMemory (free)"
-    logger.info(f"Backend: {backend}")
-
-    for i, article in enumerate(to_translate):
+            for key in ("_translated", "_paragraphs", "_translation_version"):
+                article.pop(key, None)
         translate_article(article)
-        time.sleep(0.5)
-        logger.info(f"  [{i+1}/{len(to_translate)}] {article.get('title_zh') or article.get('title','')[:50]}")
-
     return articles

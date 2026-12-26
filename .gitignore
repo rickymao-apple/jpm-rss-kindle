@@ -7,3 +7,7 @@ data/state.json
 node_modules/
 .env
 config.ini
+
+.venv/
+data/private*.xml
+data/*.tmp

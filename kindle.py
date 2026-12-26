@@ -5,12 +5,11 @@ Kindle 推送模块
 2. 通过 webhook 发送摘要通知
 """
 
-import os
+from html import escape
+import ssl
 import smtplib
 import logging
-from email.mime.multipart import MIMEMultipart
-from email.mime.text import MIMEText
-from email.mime.application import MIMEApplication
+from email.message import EmailMessage
 from datetime import datetime
 
 import requests
@@ -27,46 +26,29 @@ def send_to_kindle_via_email(
     smtp_port: int = 587,
     subject: str = "JPM Research Daily",
 ) -> bool:
-    """
-    通过邮件将 RSS 内容推送到 Kindle
-    
-    Kindle 邮箱设置：
-    - 登录 amazon.com → 账户 → 设备 → Kindle → 个人文档设置
-    - 添加 sender_email 到"已认可的电子邮箱列表"
-    - kindle_email 格式: xxx@kindle.com
-    
-    注意：Kindle 不直接支持 RSS/XML 附件阅读，
-    我们将 RSS 内容转换为格式化的 HTML 作为邮件正文发送，
-    Kindle 可以渲染 HTML 邮件。
-    """
+    """Attach a complete UTF-8 HTML document for Send to Kindle."""
     try:
-        msg = MIMEMultipart("alternative")
+        msg = EmailMessage()
         msg["From"] = sender_email
         msg["To"] = kindle_email
-        msg["Subject"] = f"{subject} - {datetime.now().strftime('%Y-%m-%d')}"
-
-        # 将 RSS XML 转为可读的 HTML 摘要
+        msg["Subject"] = f"{subject} - {datetime.now():%Y-%m-%d}"
         html_body = _rss_to_html_email(rss_content, subject)
-        msg.attach(MIMEText(html_body, "html", "utf-8"))
-
-        # 也可以附加原始 RSS 文件
-        rss_attachment = MIMEApplication(rss_content.encode("utf-8"), _subtype="xml")
-        rss_attachment.add_header(
-            "Content-Disposition", "attachment", filename="jpm_research.xml"
-        )
-        msg.attach(rss_attachment)
-
-        # 发送邮件
-        with smtplib.SMTP(smtp_server, smtp_port) as server:
-            server.starttls()
+        msg.set_content("Research digest attached.")
+        msg.add_attachment(html_body.encode("utf-8"), maintype="text", subtype="html",
+                           filename=f"jpm-research-{datetime.now():%Y-%m-%d}.html")
+        if len(msg.as_bytes()) > 49_000_000:
+            raise ValueError("附件过大，请减小每批篇数")
+        with smtplib.SMTP(smtp_server, smtp_port, timeout=30) as server:
+            server.starttls(context=ssl.create_default_context())
             server.login(sender_email, sender_password)
-            server.send_message(msg)
+            if server.send_message(msg):
+                return False
 
-        logger.info(f"Email sent to Kindle: {kindle_email}")
+        logger.info("邮件服务器已接收")
         return True
 
     except Exception as e:
-        logger.error(f"Failed to send to Kindle: {e}")
+        logger.error("邮件提交失败 (%s)", type(e).__name__)
         return False
 
 
@@ -78,22 +60,24 @@ def _rss_to_html_email(rss_xml: str, title: str) -> str:
         root = ET.fromstring(rss_xml)
         channel = root.find("channel")
         if channel is None:
-            return "<p>Failed to parse RSS feed.</p>"
+            raise ValueError("Invalid RSS feed")
 
         feed_title = channel.findtext("title", title)
         feed_desc = channel.findtext("description", "")
         items = channel.findall("item")
 
+        if not items:
+            raise ValueError("Empty RSS feed")
         html = f"""<!DOCTYPE html>
 <html>
-<head><meta charset="utf-8"><title>{feed_title}</title></head>
+<head><meta charset="utf-8"><title>{escape(feed_title)}</title></head>
 <body style="font-family: Georgia, 'Times New Roman', serif;
              line-height: 1.6; color: #333; max-width: 700px;
              margin: 0 auto; padding: 20px;">
     <div style="border-bottom: 3px solid #003A70; padding-bottom: 15px; margin-bottom: 30px;">
-        <h1 style="color: #003A70; margin: 0;">{feed_title}</h1>
+        <h1 style="color: #003A70; margin: 0;">{escape(feed_title)}</h1>
         <p style="color: #666; font-size: 0.9em;">
-            {datetime.now().strftime('%B %d, %Y')} | {feed_desc}
+            {datetime.now().strftime('%B %d, %Y')} | {escape(feed_desc)}
         </p>
     </div>
 """
@@ -102,7 +86,9 @@ def _rss_to_html_email(rss_xml: str, title: str) -> str:
             item_link = item.findtext("link", "")
             item_date = item.findtext("pubDate", "")
             item_desc = item.findtext("description", "")
-            content_el = item.find("{*}content") or item.find("content:encoded")
+            content_el = item.find("{http://purl.org/rss/1.0/modules/content/}encoded")
+            if content_el is None:
+                content_el = item.find("{*}content")
 
             item_content = ""
             if content_el is not None and content_el.text:
@@ -112,10 +98,10 @@ def _rss_to_html_email(rss_xml: str, title: str) -> str:
 
             html += f"""
     <div style="margin-bottom: 40px; padding-bottom: 20px; border-bottom: 1px solid #eee;">
-        <h2 style="color: #1a1a1a; margin-top: 0;">{item_title}</h2>
+        <h2 style="color: #1a1a1a; margin-top: 0;">{escape(item_title)}</h2>
         <p style="color: #888; font-size: 0.85em; margin-bottom: 15px;">
-            {item_date}
-            {f' | <a href="{item_link}" style="color: #003A70;">Read Original</a>' if item_link else ''}
+            {escape(item_date)}
+            {f' | <a href="{escape(item_link)}" style="color: #003A70;">Read Original</a>' if item_link else ''}
         </p>
         <div style="font-size: 1.05em;">{item_content}</div>
     </div>
@@ -129,7 +115,7 @@ def _rss_to_html_email(rss_xml: str, title: str) -> str:
 
     except ET.ParseError as e:
         logger.error(f"XML parse error: {e}")
-        return f"<p>Failed to parse RSS: {e}</p>"
+        raise ValueError("Invalid RSS") from e
 
 
 def send_webhook_digest(
@@ -156,5 +142,5 @@ def send_webhook_digest(
         logger.info(f"Webhook digest sent ({len(articles)} articles)")
         return True
     except Exception as e:
-        logger.error(f"Webhook failed: {e}")
+        logger.error("Webhook failed (%s)", type(e).__name__)
         return False

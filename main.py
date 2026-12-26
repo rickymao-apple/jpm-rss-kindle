@@ -1,264 +1,155 @@
-"""
-JPM Research → RSS → Kindle
-主流程：
-1. Playwright 抓取研报列表
-2. 批量抓取详情页（日期+正文）
-3. 增量更新（只处理新文章）
-4. 生成 RSS 2.0 / Atom feed
-5. 推送到 Kindle 邮箱
-
-用法:
-  python main.py                    # 抓取 + 生成 RSS
-  python main.py --send             # 抓取 + 生成 RSS + 推送 Kindle
-  python main.py --new-only         # 仅增量更新
-  python main.py --max 10           # 限制抓取数量
-  python main.py --full             # 全量抓取所有文章（包括详情）
-"""
-
+"""Private incremental reader. Only public_feed.py writes the repository's public feed."""
 import argparse
 import json
-import os
-import subprocess
-import sys
 import logging
-from datetime import datetime
+import os
+from pathlib import Path
+import sys
+import tempfile
 
-from crawler import parse_date
-from rss_gen import generate_rss
-from kindle import send_to_kindle_via_email, send_webhook_digest
+from crawler import crawl_report_list, parse_date
 from detail_scraper import crawl_details_batch
+from kindle import send_to_kindle_via_email, send_webhook_digest
+from rss_gen import generate_rss
 from translate import translate_articles_batch
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
-logger = logging.getLogger(__name__)
-
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.path.join(BASE_DIR, "data")
-RSS_OUTPUT = os.path.join(DATA_DIR, "jpm_research.xml")
-STATE_FILE = os.path.join(DATA_DIR, "state.json")
-ARTICLES_FILE = os.path.join(DATA_DIR, "articles.json")
-
-NODE_BIN = "/Users/ricky/.workbuddy/binaries/node/versions/22.12.0/bin/node"
-NODE_PATH = "/Users/ricky/.workbuddy/binaries/node/workspace/node_modules"
+DATA_DIR = Path(__file__).resolve().parent / "data"
+STATE_FILE = DATA_DIR / "state.json"
+ARTICLES_FILE = DATA_DIR / "articles.json"
+RSS_OUTPUT = DATA_DIR / "private.xml"
 
 
-def run_list_scraper() -> list[dict]:
-    """调用 Node.js scraper 抓取列表页"""
-    scraper_path = os.path.join(BASE_DIR, "scraper.js")
-    env = {
-        "PATH": f"/Users/ricky/.workbuddy/binaries/node/versions/22.12.0/bin:/usr/bin:/bin",
-        "NODE_PATH": NODE_PATH,
-        "HOME": os.environ.get("HOME", "/Users/ricky"),
-    }
-
-    logger.info("Fetching article list from JPM...")
-    result = subprocess.run(
-        [NODE_BIN, scraper_path],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        timeout=120,
-        env=env,
-    )
-
-    stdout = result.stdout.decode("utf-8", errors="replace")
-    stderr = result.stderr.decode("utf-8", errors="replace")
-
-    if result.returncode != 0:
-        logger.error(f"List scraper failed:\n{stderr}")
-        return []
-
-    # 解析 JSON
-    stdout = stdout.strip()
-    try:
-        articles = json.loads(stdout)
-        if isinstance(articles, list) and len(articles) > 0:
-            return articles
-    except json.JSONDecodeError:
-        pass
-
-    logger.error(f"Could not parse list output. stdout len={len(stdout)}")
-    return []
+def read_json(path, default):
+    path = Path(path)
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else default
 
 
-def load_state() -> dict:
-    if os.path.exists(STATE_FILE):
-        with open(STATE_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
-    return {"seen_urls": [], "last_run": ""}
+def save_json(path, value):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, mode="w", encoding="utf-8", delete=False) as out:
+        json.dump(value, out, ensure_ascii=False, indent=2)
+    Path(out.name).replace(path)
 
 
-def save_state(state: dict):
-    os.makedirs(DATA_DIR, exist_ok=True)
-    with open(STATE_FILE, "w", encoding="utf-8") as f:
-        json.dump(state, f, indent=2, ensure_ascii=False)
+def deliver(batch):
+    email, sender, password = (os.getenv(k) for k in ("KINDLE_EMAIL", "SENDER_EMAIL", "SENDER_PASSWORD"))
+    if not all((email, sender, password)):
+        logging.error("缺少邮件配置，请检查 KINDLE_EMAIL、SENDER_EMAIL 和 SENDER_PASSWORD")
+        return False
+    with tempfile.TemporaryDirectory() as folder:
+        xml = Path(generate_rss(batch, Path(folder) / "batch.xml")).read_text(encoding="utf-8")
+    return send_to_kindle_via_email(xml, email, sender, password,
+                                    os.getenv("SMTP_SERVER", "smtp.gmail.com"),
+                                    int(os.getenv("SMTP_PORT", "587")))
 
 
-def load_articles() -> list[dict]:
-    if os.path.exists(ARTICLES_FILE):
-        with open(ARTICLES_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
-    return []
+def sync(args):
+    listing = crawl_report_list(args.max)
+    if not listing:
+        raise RuntimeError("列表为空，未覆盖原有数据")
+    if args.list_only:
+        if not args.no_translate:
+            translate_articles_batch(listing, force=args.re_translate)
+        generate_rss(listing, args.output)
+        return int(not args.no_translate and any(not a.get("_translated") for a in listing))
 
-
-def save_articles(articles: list[dict]):
-    os.makedirs(DATA_DIR, exist_ok=True)
-    with open(ARTICLES_FILE, "w", encoding="utf-8") as f:
-        json.dump(articles, f, indent=2, ensure_ascii=False)
-
-
-def run_full(max_articles: int = 30, fetch_details: bool = True) -> list[dict]:
-    """全量抓取"""
-    articles = run_list_scraper()
-    if not articles:
-        return []
-
-    articles = articles[:max_articles]
-
-    if fetch_details:
-        articles = crawl_details_batch(articles, max_articles)
-
-    save_articles(articles)
-
-    state = load_state()
-    state["seen_urls"] = list({a["url"] for a in articles})
-    state["last_run"] = datetime.now().isoformat()
-    save_state(state)
-
-    return articles
-
-
-def run_incremental(max_articles: int = 30) -> list[dict]:
-    """增量更新：只处理新文章"""
-    state = load_state()
-    seen = set(state.get("seen_urls", []))
-    logger.info(f"Known articles: {len(seen)}")
-
-    all_list = run_list_scraper()
-    if not all_list:
-        return []
-
-    new_articles = [a for a in all_list if a["url"] not in seen]
-    logger.info(f"New articles: {len(new_articles)} / {len(all_list)}")
-
-    if not new_articles:
-        # 即使没有新文章，也返回历史数据用于生成 RSS
-        return load_articles()
-
-    new_articles = new_articles[:max_articles]
-
-    # 抓取新文章的详情
-    new_articles = crawl_details_batch(new_articles, max_articles)
-
-    # 合并到历史数据
-    existing = load_articles()
-    url_map = {a["url"]: a for a in existing}
-    for a in new_articles:
-        url_map[a["url"]] = a  # 覆盖旧版本
-
-    all_articles = list(url_map.values())
-
-    # 按日期排序
-    all_articles.sort(key=lambda x: x.get("date") or "0000-00-00", reverse=True)
-
-    save_articles(all_articles)
-
-    state["seen_urls"] = list({a["url"] for a in all_articles})
-    state["last_run"] = datetime.now().isoformat()
-    save_state(state)
-
-    return all_articles
-
-
-def main():
-    parser = argparse.ArgumentParser(
-        description="J.P. Morgan Research → RSS → Kindle",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="""
-环境变量（用于 Kindle 推送）:
-  KINDLE_EMAIL     你的 Kindle 邮箱 (xxx@kindle.com)
-  SENDER_EMAIL     发件邮箱 (需要加入 Kindle 白名单)
-  SENDER_PASSWORD  发件邮箱密码/App Password
-  SMTP_SERVER      SMTP 服务器 (默认: smtp.gmail.com)
-  SMTP_PORT        SMTP 端口 (默认: 587)
-""",
-    )
-    parser.add_argument("--send", action="store_true", help="推送到 Kindle")
-    parser.add_argument("--max", type=int, default=30, help="最大抓取文章数")
-    parser.add_argument("--new-only", action="store_true", help="仅增量更新（推荐）")
-    parser.add_argument("--full", action="store_true", help="全量抓取（含详情页正文）")
-    parser.add_argument("--list-only", action="store_true", help="仅抓取列表（不含详情）")
-    parser.add_argument("--no-translate", action="store_true", help="跳过翻译（保留英文）")
-    parser.add_argument("--re-translate", action="store_true", help="强制重新翻译所有文章")
-    parser.add_argument("--webhook", type=str, help="Webhook URL 发送摘要通知")
-    parser.add_argument("--output", type=str, default=RSS_OUTPUT, help="RSS 输出路径")
-    args = parser.parse_args()
-
-    # 抓取
-    if args.new_only:
-        articles = run_incremental(max_articles=args.max)
-    elif args.list_only:
-        articles = run_list_scraper()
-        articles = articles[: args.max]
-    else:
-        articles = run_full(
-            max_articles=args.max, fetch_details=args.full
-        )
-
-    if not articles:
-        logger.error("No articles fetched. Check your network.")
-        sys.exit(1)
-
-    logger.info(f"Total articles: {len(articles)}")
-
-    # 翻译（默认开启，--no-translate 跳过）
-    if not args.no_translate:
-        logger.info("Translating articles to Chinese...")
-        articles = translate_articles_batch(articles, force=args.re_translate)
-        # 翻译后保存（缓存翻译结果）
-        save_articles(articles)
-
-    # 生成 RSS
-    rss_path = generate_rss(articles, args.output)
-    logger.info(f"RSS saved to: {rss_path}")
-
-    # Kindle 推送
+    state = read_json(STATE_FILE, {})
+    known = {a["url"]: a for a in read_json(ARTICLES_FILE, [])}
+    pending = {name: set(state.get(name, [])) for name in ("email_pending", "webhook_pending")}
+    changes = set()
+    for row in listing:
+        url = row["url"]
+        old = known.get(url)
+        changed = not old or (row.get("date") and row["date"] != parse_date(old.get("date")))
+        if changed:
+            changes.add(url)
+        if changed or args.full:
+            known[url] = row.copy()
+    if args.full:
+        changes.update(a["url"] for a in listing)
     if args.send:
-        kindle_email = os.environ.get("KINDLE_EMAIL", "")
-        sender_email = os.environ.get("SENDER_EMAIL", "")
-        sender_password = os.environ.get("SENDER_PASSWORD", "")
-        smtp_server = os.environ.get("SMTP_SERVER", "smtp.gmail.com")
-        smtp_port = int(os.environ.get("SMTP_PORT", "587"))
-
-        if not all([kindle_email, sender_email, sender_password]):
-            logger.error(
-                "Missing email config. Set environment variables:\n"
-                "  export KINDLE_EMAIL=xxx@kindle.com\n"
-                "  export SENDER_EMAIL=your@gmail.com\n"
-                "  export SENDER_PASSWORD=your-app-password\n"
-            )
-        else:
-            with open(rss_path, "r", encoding="utf-8") as f:
-                rss_content = f.read()
-
-            success = send_to_kindle_via_email(
-                rss_content=rss_content,
-                kindle_email=kindle_email,
-                sender_email=sender_email,
-                sender_password=sender_password,
-                smtp_server=smtp_server,
-                smtp_port=smtp_port,
-            )
-            if success:
-                logger.info("✅ Kindle push successful!")
-            else:
-                logger.error("❌ Kindle push failed.")
-
-    # Webhook
+        pending["email_pending"].update(changes)
     if args.webhook:
-        send_webhook_digest(articles[:10], args.webhook)
+        pending["webhook_pending"].update(changes)
 
-    logger.info("✅ Done!")
+    def checkpoint():
+        save_json(STATE_FILE, {k: sorted(v) for k, v in pending.items()})
+        save_json(ARTICLES_FILE, list(known.values()))
+
+    checkpoint()
+    missing = [a for a in known.values() if not a.get("content_html")]
+    # Try previously missed articles even if they have left the first page.
+    if missing:
+        missing.sort(key=lambda a: a.get("_attempts", 0))
+        batch = missing[:args.max]
+        for item in batch:
+            item["_attempts"] = item.get("_attempts", 0) + 1
+        for item in crawl_details_batch(batch, args.max):
+            known[item["url"]] = item
+        checkpoint()
+    articles = sorted(known.values(), key=lambda a: parse_date(a.get("date")), reverse=True)
+    if not args.no_translate:
+        translate_articles_batch(articles, force=args.re_translate)
+        checkpoint()
+    else:
+        articles = [{k: v for k, v in a.items() if not k.endswith("_zh")} for a in articles]
+    generate_rss(articles, args.output)
+
+    def ready(article):
+        return article.get("content_html") and (args.no_translate or article.get("_translated"))
+
+    incomplete = sum(not ready(a) for a in articles)
+    if incomplete:
+        logging.warning("%d 篇详情或翻译未完成，保留缓存，等待重试", incomplete)
+    failed = bool(incomplete)
+    for key, enabled, send in (
+        ("email_pending", args.send, deliver),
+        ("webhook_pending", args.webhook, lambda rows: send_webhook_digest(rows, args.webhook)),
+    ):
+        if not enabled:
+            continue
+        rows = [a for a in articles if a["url"] in pending[key] and ready(a)]
+        size = min(10, args.max) if key == "webhook_pending" else args.max
+        for start in range(0, len(rows), size):
+            batch = rows[start:start + size]
+            if not send(batch):
+                failed = True
+                break
+            pending[key].difference_update(a["url"] for a in batch)
+            checkpoint()
+    logging.info("新增或更新 %d 篇，RSS 共 %d 篇", len(changes), len(articles))
+    return int(failed)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="JPM 公开研究文章 → 本地 RSS / Kindle")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--new-only", action="store_true", help="增量更新（默认）")
+    mode.add_argument("--full", action="store_true", help="重新抓取当前列表")
+    mode.add_argument("--list-only", action="store_true", help="只预览列表，不改缓存")
+    translation = parser.add_mutually_exclusive_group()
+    translation.add_argument("--no-translate", action="store_true")
+    translation.add_argument("--re-translate", action="store_true")
+    parser.add_argument("--max", type=int, default=30)
+    parser.add_argument("--send", action="store_true")
+    parser.add_argument("--webhook")
+    parser.add_argument("--output", type=Path, default=RSS_OUTPUT)
+    args = parser.parse_args(argv)
+    if not 1 <= args.max <= 100:
+        parser.error("--max 应在 1 至 100 之间")
+    if args.list_only and (args.send or args.webhook):
+        parser.error("列表预览不能同时发送")
+    if args.output.resolve() in {Path(DATA_DIR).resolve() / "jpm_research.xml",
+                                 Path(STATE_FILE).resolve(), Path(ARTICLES_FILE).resolve()}:
+        parser.error("请选择独立的本地 RSS 路径")
+    try:
+        return sync(args)
+    except Exception as exc:
+        logging.error("同步失败 (%s) %s", type(exc).__name__, str(exc) if isinstance(exc, RuntimeError) else "")
+        return 1
 
 
 if __name__ == "__main__":
-    main()
+    logging.basicConfig(level=logging.INFO)
+    sys.exit(main())

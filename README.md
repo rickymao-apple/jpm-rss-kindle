@@ -1,177 +1,65 @@
-# 📰 JPM Research → RSS → Kindle
+# JPM 研究选读
 
-> 每天自动爬取摩根大通最新研究报告，翻译成中文，生成 RSS 推送到 Kindle。
+从 [J.P. Morgan 公开研究页](https://www.jpmorgan.com/insights/research) 整理文章，支持本地全文、中文翻译、RSS 和 Kindle 邮件。独立项目，与摩根大通无隶属关系。
 
-[![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=flat-square&logo=python&logoColor=white)](https://python.org)
-[![Node.js](https://img.shields.io/badge/Node.js-22+-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org)
-[![Playwright](https://img.shields.io/badge/Playwright-scraping-45ba4b?style=flat-square&logo=playwright&logoColor=white)](https://playwright.dev)
-[![RSS](https://img.shields.io/badge/RSS-2.0-f26522?style=flat-square&logo=rss&logoColor=white)](https://www.rssboard.org/rss-specification)
-[![Helped by AI](https://img.shields.io/badge/Helped%20by-AI-blueviolet?style=flat-square)](#)
+**[订阅公开索引](https://raw.githubusercontent.com/rickymao-apple/jpm-rss-kindle/main/data/jpm_research.xml)** · [检查更新记录](https://github.com/rickymao-apple/jpm-rss-kindle/actions/workflows/research.yml)
 
----
+公开 RSS 仅包含标题、分类、日期和原文链接。旧版 GitHub Pages 链接请更换为上面的地址。自动任务每天约北京时间 08:12 尝试更新，最多保留 60 条。首页和翻页均使用公开页面，按规范化后的链接去重。翻译服务暂不可用时标题会保留英文，下次重试。列表为空或加载失败时保留旧文件。完整文章和邮件配置留在本机。
 
-## 为什么做这个
+## 本地运行
 
-摩根大通每天发布大量全球宏观、行业、公司研究报告，质量非常高，但有几个问题：
+推荐 Python 3.12。列表和详情使用同一套 Python Playwright，无需另装 Node。升级 Playwright 后重新运行浏览器安装命令。
 
-- 网站需要账号登录，阅读体验差
-- 内容全英文，读起来费时费力
-- 没有办法订阅到 Kindle，碎片时间无法利用
-
-所以我做了这个工具：**全自动爬取 → 中文翻译 → 生成 RSS → 推送 Kindle**，每天早上 8 点自动运行，醒来 Kindle 里已经有当天的新报告了。
-
----
-
-## 工作原理
-
-```
-每天 08:00 (cron)
-    │
-    ▼
-┌─────────────────┐
-│  Playwright 爬虫 │  ← 抓取研报列表页（处理 JS 渲染）
-│  scraper.js      │
-└────────┬────────┘
-         │ 文章列表 (title, url, date)
-         ▼
-┌─────────────────┐
-│  详情爬虫        │  ← 批量抓取每篇正文（增量，只处理新文章）
-│  detail_scraper  │
-└────────┬────────┘
-         │ 完整文章数据
-         ▼
-┌─────────────────┐
-│  翻译模块        │  ← MyMemory 免费 API / 腾讯云翻译
-│  translate.py    │    标题 + 摘要 + 全文 HTML
-└────────┬────────┘
-         │ 中文内容
-         ▼
-┌─────────────────┐
-│  RSS 生成器      │  ← 生成标准 RSS 2.0 文件
-│  rss_gen.py      │    按日期排序，最新文章在前
-└────────┬────────┘
-         │ jpm_research.xml
-         ▼
-┌─────────────────┐
-│  GitHub Pages    │  ← git push 自动发布到公网
-│  jpm-rss-kindle   │    固定 URL，永久可访问
-└────────┬────────┘
-         │ 公网 RSS 链接
-         ▼
-┌─────────────────┐
-│  Kindle / 阅读器 │  ← WHERE MY LIFE / Kindle 订阅
-└─────────────────┘
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m playwright install chromium
+python main.py --list-only --max 3 --no-translate --output data/private-preview.xml
+python main.py --new-only --max 10
 ```
 
----
+Windows 用 `.venv\Scripts\activate` 激活。Linux 首次安装可使用 `python -m playwright install --with-deps chromium`。
 
-## 功能特性
+本地 RSS 位于 `data/private.xml`。缓存和待投递队列分别位于 `data/articles.json` 和 `data/state.json`。这些文件已列入 Git 忽略规则。若另设输出路径，注意不要将全文或个人信息提交到公共仓库。
 
-- **增量更新** — 只处理新文章，不重复爬取，节省时间和 API 额度
-- **自动翻译** — 标题、摘要、全文全部翻译为中文，支持 MyMemory（免费）或腾讯云翻译（精度更高）
-- **标准 RSS 2.0** — 兼容所有 RSS 阅读器（Kindle、Reeder、Inoreader 等）
-- **GitHub Pages 托管** — 自动 push XML 文件，公网永久可访问
-- **定时免维护** — 配置一次 cron，之后每天全自动运行
+| 选项 | 用途 |
+| --- | --- |
+| `--new-only` | 默认增量更新，重试上次遗漏的详情和翻译 |
+| `--full` | 重新抓取当前列表，搭配发送选项会重发本批文章 |
+| `--list-only` | 预览列表，不改增量状态 |
+| `--max 10` | 最多读取 10 条列表记录，每轮最多抓取 10 篇详情 |
+| `--no-translate` | 保留原文，不向翻译服务提交文本 |
+| `--re-translate` | 重新翻译已缓存的文章 |
+| `--send` | 投递本次新增和此前待重试的文章，无更新不重复发送 |
 
----
+默认会把需翻译的文字提交给 MyMemory。设置环境变量 `TENCENT_SECRET_ID` 和 `TENCENT_SECRET_KEY` 后优先使用腾讯云，失败时回退至 MyMemory。请只处理有权使用的内容。服务配额、访问限制和网页变动都可能影响结果。未完成时进程返回非零状态，已处理的段落会留在本机缓存。
 
-## 快速开始
+## Kindle
 
-### 1. 安装依赖
+在 Amazon 的个人文档设置中授权发件地址。通过环境变量设置 `KINDLE_EMAIL`、`SENDER_EMAIL` 和 `SENDER_PASSWORD`，使用邮件服务商提供的应用密码。默认走 smtp.gmail.com 的 587 端口和 STARTTLS，可设置 `SMTP_SERVER` 与 `SMTP_PORT`。
 
-```bash
-# Python 依赖
-pip install requests beautifulsoup4 feedgen
-
-# Node.js 依赖（Playwright 爬虫）
-npm install playwright
-npx playwright install chromium
-```
-
-### 2. 配置翻译（可选，提升翻译质量）
-
-```bash
-# 不配置也能用（使用 MyMemory 免费接口）
-# 如需更高质量，配置腾讯云翻译（每月 500 万字免费）
-export TENCENT_SECRET_ID="你的SecretId"
-export TENCENT_SECRET_KEY="你的SecretKey"
-```
-
-### 3. 手动运行
-
-```bash
-# 抓取最新研报并生成 RSS
-python main.py --new-only --max 30
-
-# 全量抓取（第一次运行）
-python main.py --full
-
-# 抓取 + 推送到 Kindle 邮箱
+```sh
 python main.py --new-only --send
 ```
 
-### 4. 配置每日自动运行
+程序会附上 UTF-8 HTML 文件。邮件服务器接收成功后才会移除对应的待发送记录。是否已到达设备仍需在 Kindle 端确认。若已有缓存且想补发，请明确使用 `--full --max 3 --send`。
 
-```bash
-# 安装 cron 任务（每天 08:00 自动运行）
-crontab cron.conf
+## 定时运行
 
-# 查看日志
-tail -f data/cron.log
+Mac 或 Linux 可在项目目录运行以下命令打印当前机器的计划行，再通过 `crontab -e` 添加一次，保留原有任务。按机器本地时间执行。
+
+```sh
+printf '0 8 * * * cd "%s" && ./cron_update.sh >> data/cron.log 2>&1\n' "$PWD"
 ```
 
-### 5. 配置 Kindle 推送（可选）
+`cron_update.sh` 只做本地更新，不需要 GitHub 令牌。它会读取本机自建的 shell 格式 `.env`，仅加载自己维护的文件。使用 `SEND_KINDLE=1` 开启投递，`TRANSLATE=0` 关闭翻译。命令行运行 `main.py` 时请直接使用环境变量。
 
-在 `cron_update.sh` 中取消注释并填入：
+## 验证与发布
 
-```bash
-export KINDLE_EMAIL="yourname@kindle.com"
-export SENDER_EMAIL="your@gmail.com"
-export SENDER_PASSWORD="your-app-password"
+```sh
+python -m unittest discover -s tests -v
+python public_feed.py
 ```
 
----
-
-## 公网 RSS 地址
-
-文件通过 GitHub Pages 自动托管，可直接填入任何 RSS 阅读器：
-
-```
-https://rickymao-apple.github.io/jpm-rss-kindle/data/jpm_research.xml
-```
-
----
-
-## 项目结构
-
-```
-jpm-rss-kindle/
-├── main.py             # 主流程入口
-├── scraper.js          # Playwright 列表页爬虫
-├── crawler.py          # HTTP 爬虫 & 数据解析
-├── detail_scraper.py   # 批量详情页爬虫
-├── translate.py        # 翻译模块（MyMemory / 腾讯云）
-├── rss_gen.py          # RSS 2.0 生成器
-├── kindle.py           # Kindle 邮件推送
-├── cron_update.sh      # cron 自动化脚本
-├── cron.conf           # crontab 配置
-└── data/
-    ├── articles.json       # 文章缓存（增量状态）
-    ├── jpm_research.xml    # 生成的 RSS 文件
-    └── cron.log            # 运行日志
-```
-
----
-
-## 翻译质量
-
-| 引擎 | 免费额度 | 质量 | 配置难度 |
-|------|---------|------|---------|
-| MyMemory | 1,000 字/天（匿名） | ⭐⭐⭐ | 无需配置 |
-| 腾讯云翻译 | 500 万字/月 | ⭐⭐⭐⭐⭐ | 需注册腾讯云 |
-
----
-
-## License
-
-MIT — 随意 fork，有用的话点个 ⭐
+第二条命令只更新公开索引。GitHub Actions 先运行离线测试，再安装匹配的 Chromium 并读取官网，只提交 `data/jpm_research.xml`。无需个人 GitHub 令牌、Kindle 地址或本地缓存。上游不可用或 git 推送失败时，工作流会将该次运行标为失败。

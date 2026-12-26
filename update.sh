@@ -1,11 +1,7 @@
-#!/bin/bash
-# JPM Research → RSS → Kindle 一键更新脚本
-# 用法: ./update.sh [--send] [--full] [--max N]
-
-set -e
+#!/bin/sh
+set -eu
 cd "$(dirname "$0")"
-
-export PATH="/Users/ricky/.workbuddy/binaries/node/versions/22.12.0/bin:$PATH"
-export NODE_PATH="/Users/ricky/.workbuddy/binaries/node/workspace/node_modules"
-
-python3 main.py "$@"
+if [ -z "${PYTHON:-}" ]; then
+    if [ -x .venv/bin/python ]; then PYTHON=.venv/bin/python; else PYTHON=python3; fi
+fi
+exec "$PYTHON" main.py "$@"

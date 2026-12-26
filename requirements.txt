@@ -1,0 +1,4 @@
+beautifulsoup4>=4.12,<5
+feedgen>=1.0,<2
+playwright>=1.50,<2
+requests>=2.31,<3
